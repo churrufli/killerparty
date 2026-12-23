@@ -32,6 +32,65 @@ begin
   if mal > 0 then raise exception '% casos mal', mal; end if;
 end $$;
 
+-- Partidas al azar: cualquiera intenta cualquier cosa. Solo valen los «no» previstos,
+-- y el círculo, los puntos y las alianzas tienen que seguir cuadrando.
+reset role;
+do $$
+declare v uuid; j uuid; o uuid; q int; r jsonb; hechas int[] := array_fill(0, array[14]); e record;
+begin
+  for i in 1..8 loop
+    v := killer.crear_prueba(5 + i % 8, case when i % 3 = 0 then 'rapido' else 'normal' end);
+    for paso in 1..200 loop
+      exit when (select fase from killer_privado.partidas where id = v) = 'final';
+      select id into j from killer_privado.jugadores where partida = v order by random() limit 1;
+      select id into o from killer_privado.jugadores where partida = v order by random() limit 1;
+      q := 1 + floor(random() * 14)::int;
+      begin
+        case q
+        when 1 then perform killer.usar_habilidad(j, case (select rol from killer_privado.jugadores where id = j)
+          when 'saboteador' then (select id from killer_privado.estaciones where partida = v order by random() limit 1) else o end, 'Nota');
+        when 2 then perform killer.responder_tregua(con, id, random() < 0.7) from killer_privado.treguas where partida = v and estado = 'propuesta';
+        when 3 then perform killer.sellar_alianza(j, (select y.codigo from killer_privado.alianza_partes z
+          join killer_privado.alianza_partes y on y.alianza = z.alianza and y.jugador <> j where z.jugador = j));
+        when 4 then perform killer.proponer_ventaja(j, (array['sobre', 'salvoconducto', 'exclusiva', 'exclusiva'])[1 + floor(random() * 4)::int], j);
+        when 5 then perform killer.aceptar_ventaja(j);
+        when 6 then perform killer.votar_exclusiva(y.jugador, random() < 0.5) from killer_privado.alianza_partes y
+          join killer_privado.alianzas w on w.id = y.alianza where w.partida = v and w.estado = 'votando' and y.comparte is null;
+        when 7 then perform killer.responder_prueba(e2.codigo, coalesce((select respuestas[1] from killer_privado.pruebas_variantes w
+            join killer_privado.respuestas s on s.variante = w.variante and s.jugador = j and s.estacion = e2.id where w.prueba = e2.prueba), 'verde'), j)
+          from (select * from killer_privado.estaciones where partida = v order by random() limit 1) e2,
+            lateral (select killer.abrir_prueba(e2.codigo, j)) z;
+        when 8 then perform killer.resolver_solicitud(id, random() < 0.7) from killer_privado.solicitudes where partida = v and estado = 'pendiente';
+        when 9 then perform killer.entregar_tarea(j, (select id from killer_privado.tareas where jugador = j and estado = 'pendiente' limit 1), 'Algo', o);
+        when 10 then perform killer.lanzar_aviso(v, (array['amnistia', 'concurso', 'sin_esperas', 'filtracion'])[1 + floor(random() * 4)::int]);
+        when 11 then perform killer.acusar(j, o);
+        when 12 then perform killer_privado.hacer_caer((select id from killer_privado.objetivos where cazador = j and estado = 'vigente' limit 1));
+        when 13 then perform killer.resolver_baja(id, random() < 0.8) from killer_privado.bajas where partida = v and estado = 'pendiente';
+        when 14 then if random() < 0.05 then perform killer.retirarse(j); end if;
+        end case;
+        hechas[q] := hechas[q] + 1;
+      exception when raise_exception or insufficient_privilege then null;
+      end;
+      if (select fase from killer_privado.partidas where id = v) <> 'final' then
+        perform killer.pasar_tiempo(v, floor(random() * 90)::int);
+        assert killer_privado.circulo_entero(v), 'Círculo roto después de ' || q;
+      end if;
+      r := killer.estado_jugador(j);
+      assert (r -> 'yo' ->> 'estado') = 'testigo' or r -> 'alianza' ->> 'estado' is distinct from 'pendiente' or r -> 'alianza' ->> 'aliado' is null;
+    end loop;
+    perform killer.estado_director(v);
+    for e in select x.jugador, count(*) filter (where motivo like 'Prueba:%') as pruebas, count(*) filter (where motivo = 'Alianza sellada') as sellos,
+        count(*) filter (where motivo = 'Tarea de testigo') as tareas from killer_privado.puntos x join killer_privado.jugadores k on k.id = x.jugador
+        where k.partida = v group by 1 loop
+      assert e.pruebas <= 4 and e.sellos <= 1 and e.tareas <= 4, 'Puntos de más';
+    end loop;
+    perform killer.borrar_partida(v);
+  end loop;
+  assert not 0 = any (hechas), 'Alguna acción no ha salido nunca: ' || hechas::text;
+  raise notice 'Partidas al azar, veces que ha salido cada acción: %', hechas;
+end $$;
+set role authenticated;
+
 -- Partida real, con dos móviles.
 select killer.crear_partida('Fiesta') as p \gset
 select killer.invitar(:'p', n) from unnest(array['Uno', 'Dos', 'Tres', 'Cuatro']) n;
@@ -54,6 +113,10 @@ select pg_temp.falla(format('select killer.estado_director(%L)', :'p'), 'No diri
 select pg_temp.falla(format('select killer.repartir(%L)', :'p'), 'No diriges%');
 select pg_temp.falla('select killer.crear_partida(''Mía'')', 'Tu cuenta no puede%');
 select pg_temp.falla('select killer.simular()', 'Tu cuenta no puede%');
+select pg_temp.falla(format('select killer.usar_habilidad(%L)', :'j2'), 'No tienes acceso%');
+select pg_temp.falla(format('select killer.lanzar_aviso(%L, ''amnistia'')', :'p'), 'No diriges%');
+select pg_temp.falla('select killer.abrir_prueba(''nada'')', 'Este QR%');
+select pg_temp.falla('select * from killer_privado.alianza_partes', 'permission denied%');
 select pg_temp.falla('select * from killer_privado.objetivos', 'permission denied%');
 select pg_temp.falla('select killer_privado.elegir_mision(null)', 'permission denied%');
 

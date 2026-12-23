@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { pedir } from './api'
 import type { PropsDirector } from './director'
+import { Estacion } from './estacion'
 import { Jugador } from './jugador'
 import { Boton, falta, Tira } from './ui'
 
@@ -10,6 +11,7 @@ const VELOCIDADES = [[0, 'Parado'], [1, 'x1'], [10, 'x10'], [60, 'x60']] as cons
 export function ControlDePrueba({ e, refrescar, hacer }: PropsDirector) {
   const [salto, setSalto] = useState('')
   const [movil, setMovil] = useState('')
+  const [cartel, setCartel] = useState('')
   const id = e.partida.id
   return (
     <section>
@@ -26,12 +28,22 @@ export function ControlDePrueba({ e, refrescar, hacer }: PropsDirector) {
       }}>Ir a lo siguiente que pase</Boton>
       {salto && <p role="status">{salto}</p>}
       <label>Ver el móvil de
-        <select value={movil} onChange={(ev) => setMovil(ev.target.value)}>
+        <select value={movil} onChange={(ev) => { setMovil(ev.target.value); setCartel('') }}>
           <option value="">Nadie</option>
           {e.jugadores.map((j) => <option key={j.id} value={j.id}>{j.nombre}{j.estado !== 'vivo' && ` (${j.estado})`}</option>)}
         </select>
       </label>
-      {movil && <div className="movil"><Jugador key={movil} id={movil} cada={1500} sinTutorial /></div>}
+      {movil && !!e.estaciones && (
+        <label>Escanear con ese móvil
+          <select value={cartel} onChange={(ev) => setCartel(ev.target.value)}>
+            <option value="">Ningún cartel</option>
+            {e.estaciones.filter((c) => c.activa).map((c) => <option key={c.prueba} value={c.codigo!}>{c.nombre}</option>)}
+          </select>
+        </label>
+      )}
+      {movil && <div className="movil">{cartel
+        ? <Estacion key={movil + cartel} codigo={cartel} jugador={movil} volver={() => setCartel('')} />
+        : <Jugador key={movil} id={movil} cada={1500} sinTutorial />}</div>}
     </section>
   )
 }

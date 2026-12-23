@@ -20,6 +20,13 @@ const PASOS: [string, ReactNode][] = [
   ['Si te pillan (stop)', <>
     <p>Que te enseñe su misión. Si es verdad, ve a <b>«He caído»</b>, saca tu número y enséñaselo.</p>
     <p>Desde ese momento eres testigo. No cuentes quién ha sido ni qué te ha pedido.</p>
+    <p>Tendrás tareas propias para seguir sumando puntos.</p>
+  </>],
+  ['Tu ficha de agente (stop)', <>
+    <p>En «Agente» tienes un <b>rol</b> con una habilidad que solo puedes usar una vez.</p>
+    <p>También media frase. Alguien tiene la otra media: es tu <b>aliado</b>. Encontradlo hablando y sellad la alianza.</p>
+    <p>Si ves un <b>cartel con QR</b>, escanéalo. Las pruebas dan puntos y pistas.</p>
+    <p className="suave">Si algo de esto no te sale, es que esta partida no lo usa.</p>
   </>],
   ['Gana quien suma más puntos (stop)', <>
     <p>Eliminar da de 2 a 4 puntos. Llegar en pie al final, 3.</p>
@@ -52,6 +59,10 @@ const DUDAS: [string, ReactNode][] = [
   ['Me han pillado', <>Comprueba su misión. Después, en «He caído», pulsa «Sacar mi número» y enséñaselo.</>],
   ['Creo que alguien va a por mí', <>Di en alto «¡Te veo venir!» antes de hacer lo que te pide. Después, elige quién es en «Te veo venir».</>],
   ['He hecho un encargo', <>En «Misión», pulsa «Hecho» al lado del encargo y di con quién.</>],
+  ['Quiero usar mi habilidad', <>En «Agente», pulsa «Usar mi habilidad». Solo se puede una vez.</>],
+  ['Creo que he encontrado a mi aliado', <>Decid la frase entre los dos. Si encaja, en «Agente», pulsad «He encontrado a mi aliado». Uno escribe el número del otro.</>],
+  ['He visto un cartel con QR', <>Escanéalo con la cámara, en el mismo navegador con el que juegas. Cada prueba se supera una vez.</>],
+  ['Estoy fuera, ¿y ahora qué?', <>En «Partida» tienes tus tareas de testigo, de 1 punto cada una. No ayudes a nadie ni cuentes lo que sabes.</>],
   ['No estoy de acuerdo', <>Si te dan por fuera y no ha sido así, pulsa «No ha sido así». Decide el director.</>],
   ['Quiero parar', <>Di «Fuera de juego». Todo se para y nadie pregunta. Para irte, en «Partida», pulsa «Me voy de la partida».</>],
 ]

@@ -3,7 +3,7 @@
 @font-face { font-family: Texto; src: url(./fuentes/TT2020-E.woff2) format('woff2'); font-display: swap }
 
 :root { color-scheme: light; --crema: #fbf3df; --negro: #161616; --suave: #5c5c5c; --linea: #ddd2b8; --tinta: Tinta, 'Courier New', monospace }
-.todos { --color: #b9e0ff } .yo { --color: #ff7a5f } .asesino { --color: #cdb9ff } .director { --color: #d8d8d3 }
+.todos { --color: #b9e0ff } .yo { --color: #ff7a5f } .aliado { --color: #ffd23f } .asesino { --color: #cdb9ff } .director { --color: #d8d8d3 }
 
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: var(--crema); color: var(--negro); font: 17px/1.42 Texto, 'Courier New', monospace; overflow-wrap: break-word }
@@ -71,10 +71,20 @@ textarea { resize: vertical }
 .opciones input { appearance: none; flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; cursor: pointer }
 .opciones input[type='radio'] { border-radius: 50% }
 .opciones input:checked { background: var(--negro); box-shadow: inset 0 0 0 4px var(--crema) }
+.opciones .campo { display: block; border: 0; padding: 0 }
+.opciones .campo input { height: auto; min-height: 52px; width: 100%; padding: 10px 12px; margin-top: 4px; cursor: text }
 .prohibida { color: var(--suave); text-decoration: line-through }
 details { border-bottom: 1px solid var(--linea) }
 details > :not(summary) { margin-bottom: 12px }
 summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; cursor: pointer }
+
+
+.dentro { display: grid; gap: 12px; padding: 10px 0 }
+.mensaje { min-height: 48px }
+.palabras { display: flex; flex-wrap: wrap; gap: 8px }
+.palabras .boton { width: auto; min-height: 48px; text-transform: none }
+.objetos { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.objetos li { border: 2px solid; padding: 14px 8px; text-align: center; font-family: var(--tinta) }
 
 .movil { border: 3px solid var(--negro) }
 .movil .pantalla { min-height: 560px }
@@ -84,6 +94,7 @@ summary { display: flex; justify-content: space-between; align-items: center; ga
 
 .tarjetas { display: grid; gap: 20px }
 .tarjetas article { border: 2px dashed var(--suave); padding: 18px; display: grid; gap: 10px; break-inside: avoid }
+@media (max-width: 400px) { .pestanas button { font-size: 14px } }
 .qr { width: 190px; margin: auto }
 @media print {
   .no-imprimir, .pantalla > header { display: none !important }

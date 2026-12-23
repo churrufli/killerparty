@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { Agente, Tareas } from './agente'
 import { pedir, type EstadoJugador, type Noticia, type Respuesta } from './api'
 import { Instrucciones, Tutorial } from './ayuda'
 import { avisar } from './sonido'
-import { Ayuda, Boton, Cargando, falta, minuto, Pantalla, Pestanas, Pin, Tira, useAhora, useEstado } from './ui'
+import { Ayuda, Boton, Cargando, Elegir, falta, minuto, Pantalla, Pestanas, Pin, Tira, useAhora, useEstado } from './ui'
 
-const PESTANAS = [['partida', 'Partida'], ['mision', 'Misión'], ['acusar', 'Te veo venir'], ['fuera', 'He caído']] as const
+const PESTANAS = [['partida', 'Partida'], ['mision', 'Misión'], ['agente', 'Agente'], ['acusar', 'Te veo venir'], ['fuera', 'He caído']] as const
 type Pestana = (typeof PESTANAS)[number][0]
 type Props = { e: EstadoJugador; ahora: number; refrescar: () => Promise<void> }
 
@@ -21,7 +22,7 @@ export function Jugador({ id, cada = 4000, sinTutorial }: { id: string; cada?: n
     <>
       {avisos.length > 0 && (
         <div className="aviso" role="alert">
-          {avisos.map((n) => <p key={n.id}><b>{n.tipo === 'tablon' && 'El director: '}{n.texto}</b></p>)}
+          {avisos.map((n) => <p key={n.id}><b>{n.tipo === 'tablon' && !/^(Nota anónima|Desde la grada):/.test(n.texto) && 'El director: '}{n.texto}</b></p>)}
           <Boton hacer={() => setAvisos([])}>Entendido</Boton>
         </div>
       )}
@@ -48,7 +49,8 @@ function useAvisos(e: EstadoJugador | undefined) {
     const nuevas = e.noticias.filter((n) => !antes.has(n.id) && (n.tipo === 'tablon' || n.tipo === 'baja'))
     if (!nuevas.length) return
     setAvisos((l) => [...nuevas, ...l].slice(0, 3))
-    avisar(nuevas[0].tipo as 'tablon' | 'baja')
+    // Si llegan juntas, manda la baja.
+    avisar(nuevas.some((n) => n.tipo === 'baja') ? 'baja' : 'tablon')
   }, [e])
   return [avisos, setAvisos] as const
 }
@@ -71,12 +73,14 @@ function Juego({ e, error, leido, refrescar }: Lectura) {
   }
   if (e.baja_pendiente?.soy_victima) return <Pendiente {...p} />
 
-  const pie = <Pestanas lista={PESTANAS} activa={pestana} cambiar={setPestana} />
+  const hayAgente = !!(e.rol || e.alianza || e.pistas?.length || e.pruebas?.length)
+  const pie = <Pestanas lista={PESTANAS.filter(([p]) => p !== 'agente' || hayAgente)} activa={pestana} cambiar={setPestana} />
   return (
     <>
       {error && <p className="sin-red" role="status">{error}</p>}
       {pestana === 'partida' && <Partida {...p} pie={pie} />}
       {pestana === 'mision' && <Mision {...p} pie={pie} />}
+      {pestana === 'agente' && <Agente {...p} pie={pie} />}
       {pestana === 'acusar' && <Acusar {...p} pie={pie} />}
       {pestana === 'fuera' && <Fuera {...p} pie={pie} />}
     </>
@@ -91,6 +95,8 @@ const Espera = ({ e }: { e: EstadoJugador }) => (
   </Pantalla>
 )
 
+const AVISOS = { amnistia: 'Amnistía: nadie puede eliminar.', concurso: 'Las pruebas valen el doble.', sin_esperas: 'Sin descanso después de eliminar.' }
+
 function Partida({ e, ahora, pie, testigo, ver, refrescar }: Props & { pie?: React.ReactNode; testigo?: boolean; ver?: () => void }) {
   const quedan = e.jugadores.filter((j) => j.estado === 'vivo').length
   const { fase, pausada, tregua_fin } = e.partida
@@ -98,6 +104,8 @@ function Partida({ e, ahora, pie, testigo, ver, refrescar }: Props & { pie?: Rea
     <Pantalla quien="todos" para="Para todos" hora={minuto(ahora)} pie={pie}
       titulo={<Tira grande>{pausada ? 'En pausa' : fase === 'tregua' ? 'Tregua' : `Quedan ${quedan}`}</Tira>}>
       {testigo && <p><b>Ahora eres testigo.</b> No cuentes quién te ha eliminado. Se sabrá al final.</p>}
+      {e.avisos?.map((a) => <p key={a.tipo}><b>{AVISOS[a.tipo]}</b> Quedan {falta(a.hasta - ahora)}.</p>)}
+      {testigo && <Tareas e={e} refrescar={refrescar} />}
       {fase === 'tregua' && !pausada && <p>Nadie puede eliminar todavía. Faltan {falta(tregua_fin! - ahora)}.</p>}
       <ul className="lista">
         {e.noticias.filter((n) => !n.solo_para_mi).map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}</li>)}
@@ -131,7 +139,8 @@ function Mision({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) 
   }
 
   const agarrar = (ev: PointerEvent<HTMLButtonElement>) => { ev.currentTarget.setPointerCapture(ev.pointerId); setAbierta(true) }
-  const descansa = e.yo.descanso_hasta - ahora
+  const vigente = (t: string) => (e.avisos ?? []).some((a) => a.tipo === t && a.hasta > ahora)
+  const descansa = vigente('sin_esperas') ? 0 : e.yo.descanso_hasta - ahora
   const avisos = e.noticias.filter((n) => n.solo_para_mi).slice(0, 3)
   const lista = e.objetivos.some((o) => o.mision)
   return (
@@ -151,7 +160,7 @@ function Mision({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) 
       {avisos.length > 0 && <ul className="lista">{avisos.map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}</li>)}</ul>}
       {e.baja_pendiente
         ? <p><b>El director lo está confirmando.</b></p>
-        : e.partida.fase === 'caza' && lista && (descansa > 0
+        : e.partida.fase === 'caza' && lista && (vigente('amnistia') ? <p><b>Hay amnistía.</b> Ahora no se puede eliminar a nadie.</p> : descansa > 0
           ? <p><b>Descansa {falta(descansa)}</b> antes de volver a actuar.</p>
           : <Boton hacer={() => setPaso('codigo')}>Lo ha hecho</Boton>)}
       <h2>Encargos, con cualquiera</h2>
@@ -197,18 +206,6 @@ function Reclamar({ e, ahora, refrescar, volver }: Props & { volver: () => void 
         <Boton tipo="enlace" hacer={volver}>Volver</Boton>
       </div>
     </Pantalla>
-  )
-}
-
-function Elegir({ lista, texto, hacer }: { lista: { id: string; nombre: string }[]; texto: string; hacer: (id: string) => Promise<unknown> }) {
-  const [id, setId] = useState('')
-  return (
-    <>
-      <fieldset className="opciones">
-        {lista.map((j) => <label key={j.id}><input type="radio" name="quien" checked={id === j.id} onChange={() => setId(j.id)} />{j.nombre}</label>)}
-      </fieldset>
-      <div className="abajo"><Boton disabled={!id} hacer={() => hacer(id)}>{texto}</Boton></div>
-    </>
   )
 }
 
@@ -287,7 +284,7 @@ const Herencia = ({ e, hecho }: { e: EstadoJugador; hecho: () => void }) => (
   </Pantalla>
 )
 
-export function Final({ e }: { e: Pick<EstadoJugador, 'clasificacion' | 'historia'> }) {
+export function Final({ e }: { e: Pick<EstadoJugador, 'clasificacion' | 'historia' | 'revelado'> }) {
   const c = e.clasificacion ?? []
   const ganan = c.filter((x) => x.puesto === 1)
   return (
@@ -300,6 +297,10 @@ export function Final({ e }: { e: Pick<EstadoJugador, 'clasificacion' | 'histori
         <ul className="lista">
           {e.historia.map((h, i) => <li key={i}><time>{minuto(h.en)}</time> <b>{h.asesino} eliminó a {h.victima}.</b> {h.mision}.{h.zona && ` Lugar: ${h.zona}.`}</li>)}
         </ul>
+      </>}
+      {e.revelado?.some((r) => r.rol || r.aliado) && <>
+        <h2>Quién era quién</h2>
+        <ul className="lista">{e.revelado.map((r) => <li key={r.nombre}><b>{r.nombre}</b>{r.rol && `, ${r.rol.toLowerCase()}`}.{r.aliado && ` Su aliado era ${r.aliado}.`}</li>)}</ul>
       </>}
     </Pantalla>
   )

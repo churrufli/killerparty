@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { haySesion, pedir } from './api'
 import { Director, PanelPartida } from './director'
 import { Entrar } from './entrar'
+import { Estacion } from './estacion'
 import './estilo.css'
 import { Jugador } from './jugador'
 import { Pantalla, Tira } from './ui'
@@ -29,6 +30,7 @@ function App() {
   const [, que, id] = ruta.split('/')
   if (que === 'e' && id) return <Entrar key={id} qr={id} />
   if (que === 'j' && id) return <Jugador key={id} id={id} />
+  if (que === 'p' && id) return <Estacion key={id} codigo={id} />
   if (que === 'd') return id ? <PanelPartida key={id} id={id} /> : <Director />
   return <Inicio />
 }
