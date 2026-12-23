@@ -1,0 +1,259 @@
+import { useCallback, useState, type PointerEvent } from 'react'
+import { pedir, type EstadoJugador, type Respuesta } from './api'
+import { Boton, Cargando, falta, minuto, Pantalla, Pestanas, Pin, Tira, useAhora, useEstado } from './ui'
+
+const PESTANAS = [['partida', 'Partida'], ['mision', 'Misión'], ['acusar', 'Te veo venir'], ['fuera', 'He caído']] as const
+type Pestana = (typeof PESTANAS)[number][0]
+type Props = { e: EstadoJugador; ahora: number; refrescar: () => Promise<void> }
+
+export function Jugador({ id, cada = 4000 }: { id: string; cada?: number }) {
+  const leer = useCallback(() => pedir<EstadoJugador>('estado_jugador', { p_jugador: id }), [id])
+  const { estado: e, error, leido, refrescar } = useEstado(leer, cada)
+  const ahora = useAhora(e?.partida, leido)
+  const [pestana, setPestana] = useState<Pestana>('partida')
+  const [visto, setVisto] = useState(false)
+  if (!e) return <Cargando error={error} />
+
+  const p = { e, ahora, refrescar }
+  if (e.partida.fase === 'registro' || e.partida.fase === 'repartida') return <Espera e={e} />
+  if (e.partida.fase === 'final') return <Final e={e} />
+  if (e.yo.estado === 'retirado') {
+    return <Pantalla quien="todos" para="Para todos" titulo={<Tira>Te has retirado</Tira>}><p>Gracias por jugar, {e.yo.nombre}.</p></Pantalla>
+  }
+  if (e.yo.estado === 'testigo') {
+    return !visto && e.herencia ? <Herencia e={e} hecho={() => setVisto(true)} /> : <Partida {...p} testigo ver={() => setVisto(false)} />
+  }
+  if (e.baja_pendiente?.soy_victima) return <Pendiente {...p} />
+
+  const pie = <Pestanas lista={PESTANAS} activa={pestana} cambiar={setPestana} />
+  return (
+    <>
+      {error && <p className="sin-red" role="status">{error}</p>}
+      {pestana === 'partida' && <Partida {...p} pie={pie} />}
+      {pestana === 'mision' && <Mision {...p} pie={pie} />}
+      {pestana === 'acusar' && <Acusar {...p} pie={pie} />}
+      {pestana === 'fuera' && <Fuera {...p} pie={pie} />}
+    </>
+  )
+}
+
+const Espera = ({ e }: { e: EstadoJugador }) => (
+  <Pantalla quien="todos" para={e.partida.nombre} titulo={<Tira>Ya estás dentro stop espera a los demás stop</Tira>}>
+    <p>{e.yo.nombre}, deja esta página abierta. Cuando el director empiece, aquí aparecerá tu misión.</p>
+    <p className="suave">Están en la lista:</p>
+    <ul className="lista">{e.jugadores.filter((j) => j.estado !== 'retirado').map((j) => <li key={j.id}>{j.nombre}</li>)}</ul>
+  </Pantalla>
+)
+
+function Partida({ e, ahora, pie, testigo, ver, refrescar }: Props & { pie?: React.ReactNode; testigo?: boolean; ver?: () => void }) {
+  const quedan = e.jugadores.filter((j) => j.estado === 'vivo').length
+  const { fase, pausada, tregua_fin } = e.partida
+  return (
+    <Pantalla quien="todos" para="Para todos" hora={minuto(ahora)} pie={pie}
+      titulo={<Tira grande>{pausada ? 'En pausa' : fase === 'tregua' ? 'Tregua' : `Quedan ${quedan}`}</Tira>}>
+      {testigo && <p><b>Ahora eres testigo.</b> No cuentes quién te ha eliminado. Se sabrá al final.</p>}
+      {fase === 'tregua' && !pausada && <p>Nadie puede eliminar todavía. Faltan {falta(tregua_fin! - ahora)}.</p>}
+      <ul className="lista">
+        {e.noticias.filter((n) => !n.solo_para_mi).map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}</li>)}
+      </ul>
+      <div className="abajo">
+        {testigo && e.herencia && <Boton tipo="enlace" hacer={ver!}>Enseñar otra vez el objetivo</Boton>}
+        {!testigo && <Boton tipo="enlace" seguro="¿Seguro? No se puede volver" hacer={async () => { await pedir('retirarse', { p_jugador: e.yo.id }); await refrescar() }}>Me voy de la partida</Boton>}
+      </div>
+    </Pantalla>
+  )
+}
+
+function Mision({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) {
+  const [abierta, setAbierta] = useState(false)
+  const [excusa, setExcusa] = useState(false)
+  const [paso, setPaso] = useState<'codigo' | string | null>(null)
+  const yo = e.yo.id
+  const cerrar = () => { setAbierta(false); setExcusa(false) }
+
+  if (paso === 'codigo') return <Reclamar e={e} ahora={ahora} refrescar={refrescar} volver={() => setPaso(null)} />
+  const encargo = e.encargos.find((x) => x.id === paso)
+  if (encargo) {
+    return (
+      <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} titulo={<Tira>¿Con quién?</Tira>}>
+        <p>{encargo.texto}.</p>
+        <Elegir lista={e.jugadores.filter((j) => j.id !== yo && j.estado !== 'retirado')} texto="Conseguido"
+          hacer={async (con) => { await pedir('cumplir_encargo', { p_jugador: yo, p_encargo: encargo.id, p_con: con }); await refrescar(); setPaso(null) }} />
+        <Boton tipo="enlace" hacer={() => setPaso(null)}>Volver</Boton>
+      </Pantalla>
+    )
+  }
+
+  const agarrar = (ev: PointerEvent<HTMLButtonElement>) => { ev.currentTarget.setPointerCapture(ev.pointerId); setAbierta(true) }
+  const descansa = e.yo.descanso_hasta - ahora
+  const avisos = e.noticias.filter((n) => n.solo_para_mi).slice(0, 3)
+  const lista = e.objetivos.some((o) => o.mision)
+  return (
+    <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} pie={pie}
+      titulo={abierta ? e.objetivos.map((o) => (
+        <span className="objetivo" key={o.id}>
+          <Tira grande>{o.presa}</Tira>
+          {o.mision ? <Tira>{o.mision} stop</Tira> : <Tira>Tu misión llega en {falta(o.mision_desde - ahora)} stop</Tira>}
+          {o.mision && <small>{o.puntos} puntos.{o.caduca !== null && ` Contraataque: te quedan ${falta(o.caduca - ahora)}.`}{excusa && ` Idea: ${o.excusa}`}</small>}
+        </span>
+      )) : <Tira>Telegrama sin abrir stop que nadie mire stop</Tira>}>
+      <button className="boton principal agarrar" aria-pressed={abierta} onPointerDown={agarrar} onPointerUp={cerrar} onPointerCancel={cerrar}
+        onBlur={cerrar} onKeyUp={cerrar} onKeyDown={(ev) => { if (ev.key === ' ' || ev.key === 'Enter') setAbierta(true) }} onContextMenu={(ev) => ev.preventDefault()}>
+        {abierta ? 'Suelta para taparla' : 'Mantén el dedo aquí'}
+      </button>
+      {avisos.length > 0 && <ul className="lista">{avisos.map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}</li>)}</ul>}
+      {e.baja_pendiente
+        ? <p><b>El director lo está confirmando.</b></p>
+        : e.partida.fase === 'caza' && lista && (descansa > 0
+          ? <p><b>Descansa {falta(descansa)}</b> antes de volver a actuar.</p>
+          : <Boton hacer={() => setPaso('codigo')}>Lo ha hecho</Boton>)}
+      <h2>Encargos, con cualquiera</h2>
+      <ul className="lista">
+        {e.encargos.map((x) => (
+          <li key={x.id} className="fila">
+            <span className={x.hecho ? 'hecho' : ''}>{x.texto}</span>
+            {x.hecho ? <b>+1</b> : <Boton tipo="claro" hacer={() => setPaso(x.id)}>Hecho</Boton>}
+          </li>
+        ))}
+      </ul>
+      <p className="suave">Llevas {e.yo.puntos} {e.yo.puntos === 1 ? 'punto' : 'puntos'}. Tu alias es {e.yo.alias}.</p>
+      <div className="abajo">
+        <Boton tipo="enlace" hacer={() => setExcusa(!excusa)}>{excusa ? 'Quitar la excusa' : 'Dame una excusa al abrirla'}</Boton>
+        <Boton tipo="enlace" seguro="¿Seguro? Perderás esta" hacer={async () => { await pedir('cambiar_mision', { p_jugador: yo }); await refrescar() }}>Cambiar de misión</Boton>
+      </div>
+    </Pantalla>
+  )
+}
+
+function Reclamar({ e, ahora, refrescar, volver }: Props & { volver: () => void }) {
+  const [codigo, setCodigo] = useState('')
+  const [zona, setZona] = useState('')
+  return (
+    <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} titulo={<Tira>Enséñale tu misión y pide su número stop</Tira>}>
+      <Pin etiqueta="Número de tu objetivo" valor={codigo} cambiar={setCodigo} />
+      <h2>¿Dónde ha sido?</h2>
+      <fieldset className="opciones">
+        {e.zonas.map((z) => (
+          <label key={z.id} className={z.jugable ? '' : 'prohibida'}>
+            <input type="radio" name="zona" checked={zona === z.id} onChange={() => setZona(z.id)} />{z.nombre}
+          </label>
+        ))}
+      </fieldset>
+      <p className="suave">En los sitios tachados no se juega.</p>
+      <div className="abajo">
+        <Boton disabled={codigo.length < 4 || !zona} hacer={async () => {
+          const r = await pedir<Respuesta>('reclamar', { p_jugador: e.yo.id, p_codigo: codigo, p_zona: zona })
+          await refrescar()
+          if (!r.ok) { setCodigo(''); throw new Error(r.motivo) }
+          volver()
+        }}>Avisar al director</Boton>
+        <Boton tipo="enlace" hacer={volver}>Volver</Boton>
+      </div>
+    </Pantalla>
+  )
+}
+
+function Elegir({ lista, texto, hacer }: { lista: { id: string; nombre: string }[]; texto: string; hacer: (id: string) => Promise<unknown> }) {
+  const [id, setId] = useState('')
+  return (
+    <>
+      <fieldset className="opciones">
+        {lista.map((j) => <label key={j.id}><input type="radio" name="quien" checked={id === j.id} onChange={() => setId(j.id)} />{j.nombre}</label>)}
+      </fieldset>
+      <div className="abajo"><Boton disabled={!id} hacer={() => hacer(id)}>{texto}</Boton></div>
+    </>
+  )
+}
+
+function Acusar({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) {
+  const [resultado, setResultado] = useState<Respuesta>()
+  if (resultado) {
+    return (
+      <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} pie={pie}
+        titulo={<Tira>{resultado.ok ? 'Has acertado stop te has salvado stop' : 'Te has equivocado stop'}</Tira>}>
+        <p>{resultado.ok ? 'Ha perdido su misión. Mira en «Misión»: durante un rato puedes ir tú a por esa persona.' : resultado.motivo}</p>
+        <Boton hacer={() => setResultado(undefined)}>Hecho</Boton>
+      </Pantalla>
+    )
+  }
+  return (
+    <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} pie={pie} titulo={<Tira>¡Te veo venir!</Tira>}>
+      {e.partida.fase !== 'caza' ? <p>Durante la tregua no hace falta. Nadie puede eliminarte.</p>
+        : e.yo.acusaciones === 0 ? <p>Ya has gastado tus tres acusaciones.</p>
+          : (
+            <>
+              <p>Grítalo antes de hacer lo que te piden. ¿Quién crees que te busca?</p>
+              <Elegir texto="Acusar" lista={e.jugadores.filter((j) => j.id !== e.yo.id && j.estado === 'vivo')}
+                hacer={async (id) => {
+                  const r = await pedir<Respuesta>('acusar', { p_jugador: e.yo.id, p_sospechoso: id })
+                  await refrescar(); setResultado(r)
+                }} />
+              <p className="suave">Si aciertas, te salvas. Si fallas, pierdes 1 punto. Te {e.yo.acusaciones === 1 ? 'queda 1' : `quedan ${e.yo.acusaciones}`}.</p>
+            </>
+          )}
+    </Pantalla>
+  )
+}
+
+function Fuera({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) {
+  const quedan = e.codigo ? e.codigo.caduca - ahora : 0
+  const sacar = async () => { await pedir('mostrar_codigo', { p_jugador: e.yo.id }); await refrescar() }
+  if (!e.codigo || quedan <= 0) {
+    return (
+      <Pantalla quien="asesino" para="Para quien te elimina" hora={minuto(ahora)} pie={pie} titulo={<Tira>¿Te han eliminado?</Tira>}>
+        <p>Primero, que te enseñe su misión. Si es verdad que la has cumplido, saca tu número y enséñaselo.</p>
+        <p className="suave">Solo sirve a quien te busca de verdad. Dura un minuto.</p>
+        <div className="abajo"><Boton hacer={sacar}>Sacar mi número</Boton></div>
+      </Pantalla>
+    )
+  }
+  return (
+    <Pantalla quien="asesino" para="Para quien te elimina" hora={minuto(ahora)} pie={pie} titulo={<Tira>Copia este número stop</Tira>}>
+      <p className="codigo"><Tira grande>{e.codigo.codigo}</Tira></p>
+      <p><b>Caduca en {falta(quedan)}.</b> Una foto no sirve.</p>
+    </Pantalla>
+  )
+}
+
+function Pendiente({ e, ahora, refrescar }: Props) {
+  const b = e.baja_pendiente!
+  const responder = (si: boolean) => async () => { await pedir('responder_baja', { p_jugador: e.yo.id, p_de_acuerdo: si }); await refrescar() }
+  return (
+    <Pantalla quien="asesino" para="Para quien te elimina" hora={minuto(ahora)} titulo={<Tira>{e.yo.nombre} está fuera stop falta el director stop</Tira>}>
+      <p>La misión era: {b.mision}.</p>
+      <p>No cierres. Cuando el director lo confirme, aquí saldrá el próximo objetivo.</p>
+      <div className="abajo">
+        {b.de_acuerdo === null
+          ? <><Boton hacer={responder(true)}>Ha sido así</Boton><Boton tipo="claro" hacer={responder(false)}>No ha sido así</Boton></>
+          : <p><b>{b.de_acuerdo ? 'Has dicho que sí.' : 'Has dicho que no.'}</b> Ahora decide el director.</p>}
+      </div>
+    </Pantalla>
+  )
+}
+
+const Herencia = ({ e, hecho }: { e: EstadoJugador; hecho: () => void }) => (
+  <Pantalla quien="asesino" para="Para quien te elimina"
+    titulo={<span className="objetivo"><Tira>Ahora buscas a</Tira><Tira grande>{e.herencia!.presa}</Tira>{e.herencia!.mision && <Tira>{e.herencia!.mision} stop</Tira>}</span>}>
+    {e.herencia!.puntos && <p>Vale {e.herencia!.puntos} puntos.</p>}
+    <p>También está ya en tu móvil. Descansa un poco antes de volver a actuar.</p>
+    <div className="abajo"><Boton hacer={hecho}>Hecho</Boton></div>
+  </Pantalla>
+)
+
+export function Final({ e }: { e: Pick<EstadoJugador, 'clasificacion' | 'historia'> }) {
+  const c = e.clasificacion ?? []
+  const ganan = c.filter((x) => x.puesto === 1)
+  return (
+    <Pantalla quien="todos" para="Fin de la partida" titulo={<><small>{ganan.length > 1 ? 'Han ganado' : 'Ha ganado'}</small><Tira grande>{ganan.map((x) => x.nombre).join(' y ')}</Tira></>}>
+      <ul className="lista">
+        {c.map((x) => <li key={x.id} className="fila"><span>{x.nombre}{x.alias && <span className="suave"> · {x.alias}</span>}</span><b>{x.puntos}</b></li>)}
+      </ul>
+      {!!e.historia?.length && <>
+        <h2>La historia completa</h2>
+        <ul className="lista">
+          {e.historia.map((h, i) => <li key={i}><time>{minuto(h.en)}</time> <b>{h.asesino} eliminó a {h.victima}.</b> {h.mision}.{h.zona && ` Lugar: ${h.zona}.`}</li>)}
+        </ul>
+      </>}
+    </Pantalla>
+  )
+}
