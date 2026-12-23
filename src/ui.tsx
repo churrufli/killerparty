@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Reloj } from './api'
 
 /** El color dice quién puede mirar la pantalla. */
 export type Quien = 'todos' | 'yo' | 'asesino' | 'director'
 
-export function Pantalla({ quien, para, hora, titulo, children, pie }: {
-  quien: Quien; para: string; hora?: ReactNode; titulo: ReactNode; children: ReactNode; pie?: ReactNode
+/** Abre las instrucciones. Solo existe en las pantallas del jugador. */
+export const Ayuda = createContext<(() => void) | null>(null)
+
+export function Pantalla({ quien, para, hora, antes, titulo, children, pie }: {
+  quien: Quien; para: string; hora?: ReactNode; antes?: ReactNode; titulo: ReactNode; children: ReactNode; pie?: ReactNode
 }) {
+  const ayuda = useContext(Ayuda)
   return (
     <div className={`pantalla ${quien}`}>
       <header>
-        <p className="cabecera"><span>{para}</span><span>{hora}</span></p>
+        <p className="cabecera"><span>{para}</span><span>{hora}</span>{ayuda && <button className="ayuda" aria-label="Cómo se juega" onClick={ayuda}>?</button>}</p>
+        {antes}
         <h1>{titulo}</h1>
       </header>
       <main>{children}</main>

@@ -63,7 +63,7 @@ export async function salir() {
 export type Fase = 'registro' | 'repartida' | 'tregua' | 'caza' | 'final'
 export type Reloj = { ahora: number; velocidad: number; pausada: boolean; fase: Fase; tregua_fin: number | null }
 export type Zona = { id: string; nombre: string; jugable: boolean }
-export type Noticia = { id: number; texto: string; en: number; solo_para_mi?: boolean }
+export type Noticia = { id: number; texto: string; en: number; solo_para_mi?: boolean; tipo?: 'sistema' | 'tablon' | 'baja' }
 export type Puesto = { id: string; nombre: string; alias: string | null; estado: string; puntos: number; bajas: number; encargos: number; puesto: number }
 export type Respuesta = { ok: boolean; motivo?: string }
 

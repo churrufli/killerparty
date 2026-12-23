@@ -31,7 +31,7 @@ export function ControlDePrueba({ e, refrescar, hacer }: PropsDirector) {
           {e.jugadores.map((j) => <option key={j.id} value={j.id}>{j.nombre}{j.estado !== 'vivo' && ` (${j.estado})`}</option>)}
         </select>
       </label>
-      {movil && <div className="movil"><Jugador key={movil} id={movil} cada={1500} /></div>}
+      {movil && <div className="movil"><Jugador key={movil} id={movil} cada={1500} sinTutorial /></div>}
     </section>
   )
 }
@@ -73,7 +73,7 @@ export function Pruebas({ abrir }: { abrir: (id: string) => void }) {
         <label>Modo<select value={modo} onChange={(ev) => setModo(ev.target.value)}><option value="normal">Normal</option><option value="rapido">Rápido</option></select></label>
       </div>
       <Boton hacer={async () => abrir(await pedir<string>('crear_prueba', { p_jugadores: gente, p_modo: modo }))}>Partida de mentira</Boton>
-      <Boton tipo="claro" hacer={probar}>Probar los 18 casos</Boton>
+      <Boton tipo="claro" hacer={probar}>Probar los casos difíciles</Boton>
       {casos.length > 0 && (
         <details>
           <summary><b>{hechos < casos.length ? `Probando ${hechos} de ${casos.length}` : mal ? `Han fallado ${mal}` : 'Todos bien'}</b></summary>
