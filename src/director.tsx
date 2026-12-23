@@ -131,13 +131,13 @@ export type PropsDirector = {
   hacer: (funcion: string, datos: Record<string, unknown>) => () => Promise<void>
 }
 
-function Avisos({ e, hacer, cabecera }: PropsDirector & { cabecera: Omit<Parameters<typeof Pantalla>[0], 'titulo' | 'children'> }) {
+function Avisos({ e, ahora, hacer, cabecera }: PropsDirector & { cabecera: Omit<Parameters<typeof Pantalla>[0], 'titulo' | 'children'> }) {
   const [texto, setTexto] = useState('')
   return (
     <Pantalla {...cabecera} titulo={<Tira>Aviso para todos</Tira>}>
       <label>Texto<textarea value={texto} maxLength={280} rows={3} onChange={(ev) => setTexto(ev.target.value)} placeholder="Brindis en el salón a las doce menos cuarto." /></label>
       <Boton disabled={!texto.trim()} hacer={async () => { await hacer('publicar', { p_partida: e.partida.id, p_texto: texto.trim() })(); setTexto('') }}>Enviar</Boton>
-      <ul className="lista">{e.noticias.map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}</li>)}</ul>
+      <ul className="lista">{e.noticias.map((n) => <li key={n.id}><time>{minuto(n.en)}</time> {n.texto}{n.en > ahora && <span className="suave"> Los demás lo verán en {falta(n.en - ahora)}.</span>}</li>)}</ul>
     </Pantalla>
   )
 }
@@ -220,7 +220,7 @@ function Preparar({ e, hacer, refrescar, crearTarjetas }: PropsDirector & { crea
 }
 
 const Repartida = ({ e, hacer }: PropsDirector) => (
-  <Pantalla quien="director" para="Para el director" titulo={<Tira>Todo repartido stop ¿empezamos?</Tira>}>
+  <Pantalla quien="director" para="Para el director" titulo={<Tira>Todo repartido (stop) ¿empezamos?</Tira>}>
     <ul className="lista">
       {e.jugadores.filter((j) => j.objetivos.length).map((j) => <li key={j.id}><b>{j.nombre}</b> busca a <b>{j.objetivos[0].presa}</b>. {j.objetivos[0].mision}.</li>)}
     </ul>

@@ -1,0 +1,72 @@
+import { useState, type ReactNode } from 'react'
+import { Boton, Pantalla, Tira } from './ui'
+
+const PASOS: [string, ReactNode][] = [
+  ['Tienes una misión secreta (stop)', <>
+    <p>Te tocará una persona y algo que tiene que hacer, decir o darte. Consíguelo sin que sospeche.</p>
+    <p><b>No puedes decirle que es por el juego.</b> Invéntate una excusa.</p>
+    <p>Para verla, ve a «Misión» y mantén el dedo en el botón negro. Al soltarlo, se tapa.</p>
+  </>],
+  ['Si lo consigues (stop)', <>
+    <p>Enséñale tu misión y pídele su número. Lo saca en su móvil, en «He caído».</p>
+    <p>En tu móvil, pulsa <b>«Lo ha hecho»</b>, escribe el número y di dónde ha sido.</p>
+    <p>Cuando el director lo confirme, pasas a buscar a quien buscaba esa persona.</p>
+  </>],
+  ['Alguien te busca a ti (stop)', <>
+    <p>Si te piden algo raro, di en alto <b>«¡Te veo venir!»</b> antes de hacerlo.</p>
+    <p>Después ve a la pestaña «Te veo venir» y elige quién crees que te busca.</p>
+    <p>Si aciertas, te salvas. Si fallas, pierdes 1 punto. Tienes tres intentos.</p>
+  </>],
+  ['Si te pillan (stop)', <>
+    <p>Que te enseñe su misión. Si es verdad, ve a <b>«He caído»</b>, saca tu número y enséñaselo.</p>
+    <p>Desde ese momento eres testigo. No cuentes quién ha sido ni qué te ha pedido.</p>
+  </>],
+  ['Gana quien suma más puntos (stop)', <>
+    <p>Eliminar da de 2 a 4 puntos. Llegar en pie al final, 3.</p>
+    <p>También tienes dos encargos pequeños, de 1 punto, que puedes hacer con cualquiera. Márcalos en «Misión», con <b>«Hecho»</b>.</p>
+    <p>Si dudas, toca el <b>?</b> de arriba.</p>
+  </>],
+]
+
+export function Tutorial({ hecho }: { hecho: () => void }) {
+  const [n, setN] = useState(0)
+  const [titulo, texto] = PASOS[n]
+  const ultimo = n === PASOS.length - 1
+  return (
+    <Pantalla quien="todos" para="Cómo se juega" hora={`${n + 1} de ${PASOS.length}`} titulo={<Tira>{titulo}</Tira>}>
+      {texto}
+      <div className="abajo">
+        <Boton hacer={() => (ultimo ? hecho() : setN(n + 1))}>{ultimo ? 'Entendido' : 'Siguiente'}</Boton>
+        {n > 0 && <Boton tipo="enlace" hacer={() => setN(n - 1)}>Anterior</Boton>}
+        {!ultimo && <Boton tipo="enlace" hacer={hecho}>Saltar</Boton>}
+      </div>
+    </Pantalla>
+  )
+}
+
+const DUDAS: [string, ReactNode][] = [
+  ['Quiero ver mi misión', <>En «Misión», mantén el dedo en el botón negro. Hazlo a solas.</>],
+  ['No se me ocurre cómo', <>En «Misión», abajo del todo, pulsa «Dame una idea para conseguirlo».</>],
+  ['No me gusta mi misión', <>En «Misión», abajo del todo, pulsa «Cambiar de misión». La nueva tarda unos minutos.</>],
+  ['He conseguido mi misión', <>Enséñasela, pídele su número y pulsa «Lo ha hecho», en «Misión».</>],
+  ['Me han pillado', <>Comprueba su misión. Después, en «He caído», pulsa «Sacar mi número» y enséñaselo.</>],
+  ['Creo que alguien va a por mí', <>Di en alto «¡Te veo venir!» antes de hacer lo que te pide. Después, elige quién es en «Te veo venir».</>],
+  ['He hecho un encargo', <>En «Misión», pulsa «Hecho» al lado del encargo y di con quién.</>],
+  ['No estoy de acuerdo', <>Si te dan por fuera y no ha sido así, pulsa «No ha sido así». Decide el director.</>],
+  ['Quiero parar', <>Di «Fuera de juego». Todo se para y nadie pregunta. Para irte, en «Partida», pulsa «Me voy de la partida».</>],
+]
+
+export function Instrucciones({ volver }: { volver: () => void }) {
+  const [tutorial, setTutorial] = useState(false)
+  if (tutorial) return <Tutorial hecho={() => setTutorial(false)} />
+  return (
+    <Pantalla quien="todos" para="Para todos" titulo={<Tira>Cómo se juega</Tira>}>
+      <p>Toca lo que te ha pasado.</p>
+      <div>{DUDAS.map(([t, r]) => <details key={t}><summary><b>{t}</b></summary><p>{r}</p></details>)}</div>
+      <div className="abajo">
+        <Boton hacer={volver}>Volver al juego</Boton>
+        <Boton tipo="enlace" hacer={() => setTutorial(true)}>Ver el tutorial otra vez</Boton>
+      </div>
+    </Pantalla>
+  )
+}

@@ -2,11 +2,11 @@
 @font-face { font-family: Tinta; src: url(./fuentes/TT2020-B.woff2) format('woff2'); font-display: swap }
 @font-face { font-family: Texto; src: url(./fuentes/TT2020-E.woff2) format('woff2'); font-display: swap }
 
-:root { color-scheme: light; --negro: #161616; --suave: #5c5c5c; --linea: #dcdcdc; --tinta: Tinta, 'Courier New', monospace }
+:root { color-scheme: light; --crema: #fbf3df; --negro: #161616; --suave: #5c5c5c; --linea: #ddd2b8; --tinta: Tinta, 'Courier New', monospace }
 .todos { --color: #b9e0ff } .yo { --color: #ff7a5f } .asesino { --color: #cdb9ff } .director { --color: #d8d8d3 }
 
 * { box-sizing: border-box; min-width: 0 }
-body { margin: 0; background: #fff; color: var(--negro); font: 17px/1.42 Texto, 'Courier New', monospace; overflow-wrap: break-word }
+body { margin: 0; background: var(--crema); color: var(--negro); font: 17px/1.42 Texto, 'Courier New', monospace; overflow-wrap: break-word }
 h1, h2, p, ul, fieldset, form { margin: 0; padding: 0; border: 0 }
 h1, h2, b, summary { font-family: var(--tinta); font-weight: 400 }
 h1 { font-size: inherit }
@@ -18,6 +18,11 @@ a { color: inherit; font-family: var(--tinta); text-underline-offset: 4px }
 .pantalla > main { flex: 1; padding: 20px 22px 28px; display: flex; flex-direction: column; gap: 14px }
 .cabecera { display: flex; justify-content: space-between; gap: 12px; font: 16px/1.3 var(--tinta); border-bottom: 2px solid; padding-bottom: 10px; margin-bottom: 14px }
 section, form, .abajo { display: flex; flex-direction: column; gap: 14px }
+.ayuda { flex: none; width: 44px; height: 44px; margin: -14px 0 -4px; border: 2px solid var(--negro); background: none; color: inherit; font: 20px/1 var(--tinta); cursor: pointer }
+.cabecera > :first-child { flex: 1 }
+.pantalla > header > .boton { margin-bottom: 18px }
+.aviso { position: sticky; top: 0; z-index: 1; max-width: 480px; margin: auto; padding: 18px 22px; display: grid; gap: 12px; background: var(--negro); color: var(--crema); font-size: 20px }
+.aviso .boton { background: var(--crema); color: var(--negro) }
 .abajo { margin-top: auto; padding-top: 10px }
 .suelto { max-width: 480px; margin: auto; padding: 0 22px 28px }
 .suave { color: var(--suave) }
@@ -35,17 +40,17 @@ h1 small { font: 17px/1.42 Texto, 'Courier New', monospace }
 .codigo .tira.grande { font-size: 84px }
 
 .boton { font: 17px/1.2 var(--tinta); text-transform: uppercase; color: #fff; background: var(--negro); border: 2px solid var(--negro); border-radius: 0; min-height: 56px; padding: 12px; width: 100%; cursor: pointer; touch-action: manipulation }
-.boton.claro { background: #fff; color: var(--negro) }
+.boton.claro { background: var(--crema); color: var(--negro) }
 .boton.claro[aria-pressed='true'] { background: var(--negro); color: #fff }
 .boton.enlace { background: none; color: inherit; border: 0; min-height: 44px; padding: 6px 0; text-transform: none; text-decoration: underline; text-underline-offset: 4px; text-align: left }
-.boton:disabled { background: #fff; color: #767676; border-color: var(--linea); cursor: default }
+.boton:disabled { background: var(--crema); color: #6d6a62; border-color: var(--linea); cursor: default }
 .boton.agarrar { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none }
 :focus-visible { outline: 3px solid #0a62d0; outline-offset: 3px }
 .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
 .cuatro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
 .cuatro .boton { padding: 8px 2px; font-size: 15px }
 
-.pestanas { position: sticky; bottom: 0; background: #fff; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom) }
+.pestanas { position: sticky; bottom: 0; background: var(--crema); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom) }
 .pestanas button { font: 15px/1.2 Texto, 'Courier New', monospace; background: none; border: 0; color: var(--suave); min-height: 60px; padding: 6px 2px; cursor: pointer }
 .pestanas button[aria-current] { color: var(--negro); font-family: var(--tinta); box-shadow: inset 0 4px }
 
@@ -56,16 +61,16 @@ h1 small { font: 17px/1.42 Texto, 'Courier New', monospace }
 .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .fila > :first-child { flex: 1 }
 .fila .boton { width: auto; min-height: 44px; padding: 6px 12px; font-size: 15px }
-.hecho { color: #767676; text-decoration: line-through }
+.hecho { color: #6d6a62; text-decoration: line-through }
 
 label { display: block }
-input, textarea, select { font: 18px/1.3 Texto, 'Courier New', monospace; color: inherit; background: #fff; width: 100%; min-height: 52px; padding: 10px 12px; border: 2px solid var(--negro); border-radius: 0; margin-top: 4px }
+input, textarea, select { font: 18px/1.3 Texto, 'Courier New', monospace; color: inherit; background: var(--crema); width: 100%; min-height: 52px; padding: 10px 12px; border: 2px solid var(--negro); border-radius: 0; margin-top: 4px }
 textarea { resize: vertical }
 .pin { font: 44px/1 var(--tinta); text-align: center; letter-spacing: .35em; padding: 12px 0 8px .35em; border-width: 0 0 4px }
 .opciones label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--linea); cursor: pointer }
 .opciones input { appearance: none; flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; cursor: pointer }
 .opciones input[type='radio'] { border-radius: 50% }
-.opciones input:checked { background: var(--negro); box-shadow: inset 0 0 0 4px #fff }
+.opciones input:checked { background: var(--negro); box-shadow: inset 0 0 0 4px var(--crema) }
 .prohibida { color: var(--suave); text-decoration: line-through }
 details { border-bottom: 1px solid var(--linea) }
 details > :not(summary) { margin-bottom: 12px }
