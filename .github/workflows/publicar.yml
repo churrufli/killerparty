@@ -1,0 +1,35 @@
+name: Publicar la web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  publicar:
+    # Sin estas variables no hay nada que publicar. Se ponen en los ajustes del repositorio.
+    if: vars.VITE_SUPABASE_URL != '' && vars.VITE_SUPABASE_CLAVE_PUBLICA != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.web.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_CLAVE_PUBLICA: ${{ vars.VITE_SUPABASE_CLAVE_PUBLICA }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: web
+        uses: actions/deploy-pages@v5
