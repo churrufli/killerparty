@@ -67,6 +67,8 @@ export type Noticia = { id: number; texto: string; en: number; solo_para_mi?: bo
 export type Puesto = { id: string; nombre: string; alias: string | null; estado: string; puntos: number; bajas: number; encargos: number; puesto: number }
 export type Respuesta = { ok: boolean; motivo?: string }
 
+export type AvisoVigente = { tipo: 'amnistia' | 'concurso' | 'sin_esperas'; hasta: number }
+
 export type EstadoJugador = {
   partida: Reloj & { nombre: string; modo: string; es_prueba: boolean }
   yo: { id: string; nombre: string; alias: string | null; estado: 'vivo' | 'pendiente' | 'testigo' | 'retirado'; acusaciones: number; descanso_hasta: number; puntos: number }
@@ -81,7 +83,23 @@ export type EstadoJugador = {
   puntos: { cantidad: number; motivo: string; en: number }[]
   clasificacion: Puesto[] | null
   historia: { asesino: string; victima: string; mision: string; zona: string | null; en: number }[] | null
+  // Lo que sigue no llega si a la base de datos le falta la última migración.
+  rol?: { clave: string; nombre: string; habilidad: string; usado: boolean } | null
+  salvoconducto?: boolean
+  avisos?: AvisoVigente[]
+  treguas?: { id: string; con: string; estado: 'propuesta' | 'aceptada'; mia: boolean; hasta: number }[]
+  alianza?: {
+    estado: 'pendiente' | 'sellada' | 'propuesta' | 'votando' | 'resuelta' | 'rota'
+    empieza: boolean; frase: string; codigo: string; aliado: string | null
+    ventaja: 'sobre' | 'salvoconducto' | 'exclusiva' | null; para_mi: boolean | null; propuesta_mia: boolean | null; ya_vote: boolean
+  } | null
+  pistas?: { id: number; texto: string; en: number }[]
+  pruebas?: { id: string; nombre: string; superada: boolean; cerrada_hasta: number }[]
+  tareas?: { id: string; texto: string; pide: 'texto' | 'quien'; estado: 'pendiente' | 'enviada' | 'hecha' }[]
+  revelado?: { nombre: string; rol: string | null; aliado: string | null }[] | null
 }
+
+export type Cartel = { prueba: string; nombre: string; activa: boolean; codigo: string | null; pregunta: string | null; respuesta: string | null; superadas: number }
 
 export type EstadoDirector = {
   partida: Reloj & { id: string; nombre: string; modo: 'normal' | 'rapido'; es_prueba: boolean; material: string[] }
@@ -95,4 +113,9 @@ export type EstadoDirector = {
   registro: Noticia[]
   ritmo_lento: boolean
   clasificacion: Puesto[]
+  extras?: { roles: boolean; alianzas: boolean }
+  avisos?: AvisoVigente[]
+  papeles?: Record<string, { rol: string | null; usado: boolean; salvoconducto: boolean; aliado: string | null; alianza: string | null }>
+  estaciones?: Cartel[]
+  solicitudes?: { id: string; tipo: 'anonima' | 'tarea' | 'rumor'; quien: string; texto: string; tarea: string | null; en: number }[]
 }

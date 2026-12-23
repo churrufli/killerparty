@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Reloj } from './api'
 
 /** El color dice quién puede mirar la pantalla. */
-export type Quien = 'todos' | 'yo' | 'asesino' | 'director'
+export type Quien = 'todos' | 'yo' | 'aliado' | 'asesino' | 'director'
 
 /** Abre las instrucciones. Solo existe en las pantallas del jugador. */
 export const Ayuda = createContext<(() => void) | null>(null)
@@ -109,11 +109,23 @@ export function useAhora(reloj: Reloj | undefined, leido: number) {
   return Math.floor(reloj.ahora + (Math.max(0, performance.now() - leido) / 1000) * reloj.velocidad)
 }
 
+export function Elegir({ lista, texto, hacer }: { lista: { id: string; nombre: string }[]; texto: string; hacer: (id: string) => Promise<unknown> }) {
+  const [id, setId] = useState('')
+  return (
+    <>
+      <fieldset className="opciones">
+        {lista.map((j) => <label key={j.id}><input type="radio" name="quien" checked={id === j.id} onChange={() => setId(j.id)} />{j.nombre}</label>)}
+      </fieldset>
+      <div className="abajo"><Boton disabled={!id} hacer={() => hacer(id)}>{texto}</Boton></div>
+    </>
+  )
+}
+
 export const minuto = (s: number) => `min ${Math.floor(s / 60)}`
 
 export function falta(s: number) {
   if (s <= 0) return 'un momento'
-  if (s < 60) return `${s} segundos`
+  if (s < 60) return s === 1 ? '1 segundo' : `${s} segundos`
   const m = Math.ceil(s / 60)
   return m === 1 ? '1 minuto' : `${m} minutos`
 }
