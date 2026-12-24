@@ -7,7 +7,7 @@
 
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: var(--crema); color: var(--negro); font: 17px/1.42 Texto, 'Courier New', monospace; overflow-wrap: break-word }
-h1, h2, p, ul, fieldset, form { margin: 0; padding: 0; border: 0 }
+h1, h2, p, ul, ol, fieldset, form { margin: 0; padding: 0; border: 0 }
 h1, h2, b, summary { font-family: var(--tinta); font-weight: 400 }
 h1 { font-size: inherit }
 h2 { font-size: 20px; margin-top: 14px }
@@ -52,15 +52,18 @@ h1 small { font: 17px/1.42 Texto, 'Courier New', monospace }
 
 .pestanas { position: sticky; bottom: 0; background: var(--crema); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom) }
 .pestanas button { font: 15px/1.2 Texto, 'Courier New', monospace; background: none; border: 0; color: var(--suave); min-height: 60px; padding: 6px 2px; cursor: pointer }
+.pestanas .marca::before { content: ''; display: block; width: 12px; height: 12px; margin: 0 auto 4px; border-radius: 50%; background: #d8351a }
 .pestanas button[aria-current] { color: var(--negro); font-family: var(--tinta); box-shadow: inset 0 4px }
 
 .lista { list-style: none }
 .lista li { border-bottom: 1px solid var(--linea); padding: 9px 0 }
 .lista li:last-child { border: 0 }
 .lista time { color: var(--suave) }
+ol { padding-left: 1.6em; display: grid; gap: 10px }
 .fila { display: flex; justify-content: space-between; align-items: center; gap: 12px }
 .fila > :first-child { flex: 1 }
 .fila .boton { width: auto; min-height: 44px; padding: 6px 12px; font-size: 15px }
+.fila > span .boton { padding-left: 0 }
 .hecho { color: #6d6a62; text-decoration: line-through }
 
 label { display: block }

@@ -5,7 +5,21 @@ import { Boton, Pantalla, Tira } from './ui'
 
 export type Tarjeta = { nombre: string; qr: string }
 
-const enlace = (que: 'e' | 'p', codigo: string) => `${location.origin}${location.pathname}#/${que}/${codigo}`
+const enlace = (que: 'e' | 'p' | 'j', codigo: string) => `${location.origin}${location.pathname}#/${que}/${codigo}`
+
+/** Vuelve a abrir el perfil de alguien en el móvil con el que entró. En otro no da acceso, así que no es un secreto. */
+export function MandarEnlace({ id, nombre }: { id: string; nombre: string }) {
+  const [copiado, setCopiado] = useState(false)
+  const mandar = async () => {
+    const url = enlace('j', id)
+    if (navigator.share) {
+      // Cerrar el menú de compartir sin elegir nada también llega como error.
+      try { await navigator.share({ text: `${nombre}, vuelve a la partida:`, url }); return } catch (e) { if ((e as Error).name === 'AbortError') return }
+    }
+    await navigator.clipboard.writeText(url); setCopiado(true)
+  }
+  return <Boton tipo="enlace" hacer={mandar}>{copiado ? 'Enlace copiado' : 'Mandarle su enlace'}</Boton>
+}
 
 /** Los QR solo existen en esta página: el servidor guarda una huella y no puede volver a enseñarlos. */
 export function Tarjetas({ partida, lista, volver }: { partida: string; lista: Tarjeta[]; volver: () => void }) {
