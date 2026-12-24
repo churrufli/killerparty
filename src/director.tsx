@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { haySesion, pedir, salir, sesionDeDirector, type Cartel, type EstadoDirector } from './api'
 import { Final } from './jugador'
 import { ControlDePrueba, Pruebas } from './prueba'
-import { Carteles, Tarjetas, type Tarjeta } from './tarjetas'
+import { Carteles, MandarEnlace, Tarjetas, type Tarjeta } from './tarjetas'
 import { Boton, Cargando, falta, minuto, Pantalla, Pestanas, Tira, useAhora, useEstado } from './ui'
 
 const ir = (ruta: string) => { location.hash = ruta }
@@ -94,7 +94,9 @@ export function PanelPartida({ id }: { id: string }) {
               <Boton tipo="claro" hacer={hacer('ajustar_puntos', { p_jugador: j.id, p_cantidad: 1, p_motivo: 'Decisión del director' })}>+1 punto</Boton>
               <Boton tipo="claro" hacer={hacer('ajustar_puntos', { p_jugador: j.id, p_cantidad: -1, p_motivo: 'Decisión del director' })}>−1 punto</Boton>
             </div>
+            {!es_prueba && <MandarEnlace id={j.id} nombre={j.nombre} />}
             {!es_prueba && <Boton tipo="enlace" seguro="¿Seguro? Se desconecta su móvil" hacer={() => crearTarjetas([j])}>Darle un QR nuevo</Boton>}
+            {!es_prueba && <p className="suave">Su enlace vale si ha cerrado la página. El QR nuevo, si ha cambiado de móvil o no recuerda su PIN.</p>}
             {j.estado !== 'retirado' && <Boton tipo="enlace" seguro="¿Seguro? No puede volver" hacer={hacer('sacar_jugador', { p_jugador: j.id })}>Sacar de la partida</Boton>}
           </details>
         ))}
@@ -231,6 +233,33 @@ function PonerPrueba({ c, poner }: { c: Cartel; poner: (activa: boolean, pregunt
   )
 }
 
+/** Son opcionales: sin ninguna, en los móviles no sale nada de pruebas ni de carteles. */
+function PruebasConCartel({ lista, poner, verCarteles }: {
+  lista: Cartel[]; poner: (c: Cartel, activa: boolean, pregunta?: string, respuesta?: string) => Promise<void>; verCarteles: () => void
+}) {
+  const activas = lista.filter((c) => c.activa)
+  const [abiertas, setAbiertas] = useState(false)
+  const si = abiertas || activas.length > 0
+  return (
+    <>
+      <fieldset className="opciones">
+        <label><input type="checkbox" checked={si} onChange={async (ev) => {
+          const quiere = ev.target.checked
+          if (!quiere) for (const c of activas) await poner(c, false)
+          setAbiertas(quiere)
+        }} />Pruebas con carteles QR</label>
+      </fieldset>
+      {!si ? <p className="suave">Es opcional. Si las pones, tendrás que imprimir los carteles y pegarlos por la fiesta.</p> : <>
+        <p>Elige cuáles. Cada una es un cartel que imprimes y pegas.</p>
+        <fieldset className="opciones">
+          {lista.map((c) => <PonerPrueba key={c.prueba} c={c} poner={(...datos) => poner(c, ...datos)} />)}
+        </fieldset>
+        <Boton tipo="claro" disabled={!activas.length} hacer={verCarteles}>Ver los carteles</Boton>
+      </>}
+    </>
+  )
+}
+
 function Preparar({ e, hacer, refrescar, verCarteles, crearTarjetas }: PropsDirector & { crearTarjetas: (g: { id: string; nombre: string }[]) => Promise<void> }) {
   const [nombre, setNombre] = useState('')
   const [zona, setZona] = useState('')
@@ -244,7 +273,7 @@ function Preparar({ e, hacer, refrescar, verCarteles, crearTarjetas }: PropsDire
       <h2>1. Quién viene</h2>
       <ul className="lista">
         {e.jugadores.map((j) => (
-          <li key={j.id} className="fila"><span>{j.nombre} <span className="suave">{j.dentro ? 'ya está dentro' : 'falta'}</span></span>
+          <li key={j.id} className="fila"><span>{j.nombre} <span className="suave">{j.dentro ? 'ya está dentro' : 'aún no ha entrado'}</span>{j.dentro && <MandarEnlace id={j.id} nombre={j.nombre} />}</span>
             <Boton tipo="enlace" seguro="¿Seguro?" hacer={hacer('quitar_invitado', { p_jugador: j.id })}>Quitar</Boton></li>
         ))}
       </ul>
@@ -296,12 +325,8 @@ function Preparar({ e, hacer, refrescar, verCarteles, crearTarjetas }: PropsDire
           <label><input type="checkbox" checked={e.extras.roles} onChange={(ev) => { void hacer('configurar_extras', { p_partida: id, p_roles: ev.target.checked, p_alianzas: e.extras!.alianzas })() }} />Roles, con una habilidad cada uno</label>
           <label><input type="checkbox" checked={e.extras.alianzas} onChange={(ev) => { void hacer('configurar_extras', { p_partida: id, p_roles: e.extras!.roles, p_alianzas: ev.target.checked })() }} />Alianzas por parejas</label>
         </fieldset>
-        <p><b>Pruebas con cartel</b></p>
-        <fieldset className="opciones">
-          {e.estaciones.map((c) => <PonerPrueba key={c.prueba} c={c} poner={(activa, pregunta, respuesta) =>
-            hacer('poner_estacion', { p_partida: id, p_prueba: c.prueba, p_activa: activa, p_pregunta: pregunta ?? null, p_respuesta: respuesta ?? null })()} />)}
-        </fieldset>
-        <Boton tipo="claro" disabled={!e.estaciones.some((c) => c.activa)} hacer={verCarteles}>Ver los carteles</Boton>
+        <PruebasConCartel lista={e.estaciones} verCarteles={verCarteles} poner={(c, activa, pregunta, respuesta) =>
+          hacer('poner_estacion', { p_partida: id, p_prueba: c.prueba, p_activa: activa, p_pregunta: pregunta ?? null, p_respuesta: respuesta ?? null })()} />
       </>}
 
       <h2>{e.extras ? 5 : 4}. Tarjetas con QR</h2>

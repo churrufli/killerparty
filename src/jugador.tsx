@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Agente, Tareas } from './agente'
+import { Agente, Tareas, tieneAviso } from './agente'
 import { pedir, type EstadoJugador, type Noticia, type Respuesta } from './api'
 import { Instrucciones, Tutorial } from './ayuda'
 import { avisar } from './sonido'
@@ -16,7 +16,7 @@ export function Jugador({ id, cada = 4000, sinTutorial }: { id: string; cada?: n
   const [tutorial, setTutorial] = useState(!sinTutorial && !localStorage.getItem(`tutorial:${id}`))
   const [avisos, setAvisos] = useAvisos(lectura.estado)
   const e = lectura.estado
-  if (!e) return <Cargando error={lectura.error} />
+  if (!e) return lectura.error && !lectura.error.startsWith('No hay conexión') ? <OtroMovil /> : <Cargando error={lectura.error} />
   const verTutorial = tutorial && e.partida.fase !== 'final'
   return (
     <>
@@ -26,8 +26,8 @@ export function Jugador({ id, cada = 4000, sinTutorial }: { id: string; cada?: n
           <Boton hacer={() => setAvisos([])}>Entendido</Boton>
         </div>
       )}
-      {verTutorial && <Tutorial hecho={() => { localStorage.setItem(`tutorial:${id}`, '1'); setTutorial(false) }} />}
-      {ayuda && <Instrucciones volver={() => setAyuda(false)} />}
+      {verTutorial && <Tutorial carteles={!!e.pruebas?.length} hecho={() => { localStorage.setItem(`tutorial:${id}`, '1'); setTutorial(false) }} />}
+      {ayuda && <Instrucciones carteles={!!e.pruebas?.length} volver={() => setAyuda(false)} />}
       {/* Se esconde, sin quitarlo, para no perder lo que estuviera a medias. */}
       <div hidden={ayuda || verTutorial}>
         <Ayuda value={() => setAyuda(true)}><Juego {...lectura} e={e} /></Ayuda>
@@ -35,6 +35,16 @@ export function Jugador({ id, cada = 4000, sinTutorial }: { id: string; cada?: n
     </>
   )
 }
+
+/** El enlace de un perfil solo abre en el navegador con el que se entró. */
+const OtroMovil = () => (
+  <Pantalla quien="todos" para="Killer Party" titulo={<Tira>Aquí no puedo abrir tu perfil</Tira>}>
+    <p>Este enlace solo funciona en el móvil y el navegador con los que entraste la primera vez.</p>
+    <p><b>Si es el mismo móvil,</b> copia el enlace y ábrelo en ese navegador.</p>
+    <p><b>Si has cambiado de móvil,</b> escanea tu tarjeta y escribe tu PIN. No pierdes nada.</p>
+    <p><b>Si no tienes la tarjeta o el PIN,</b> pide al director un QR nuevo.</p>
+  </Pantalla>
+)
 
 /** Lo que llega nuevo al tablón mientras se juega: suena, vibra y se enseña en grande. */
 function useAvisos(e: EstadoJugador | undefined) {
@@ -74,11 +84,11 @@ function Juego({ e, error, leido, refrescar }: Lectura) {
   if (e.baja_pendiente?.soy_victima) return <Pendiente {...p} />
 
   const hayAgente = !!(e.rol || e.alianza || e.pistas?.length || e.pruebas?.length)
-  const pie = <Pestanas lista={PESTANAS.filter(([p]) => p !== 'agente' || hayAgente)} activa={pestana} cambiar={setPestana} />
+  const pie = <Pestanas lista={PESTANAS.filter(([p]) => p !== 'agente' || hayAgente)} activa={pestana} cambiar={setPestana} marca={tieneAviso(e) ? 'agente' : undefined} />
   return (
     <>
       {error && <p className="sin-red" role="status">{error}</p>}
-      {pestana === 'partida' && <Partida {...p} pie={pie} />}
+      {pestana === 'partida' && <Partida {...p} pie={pie} verAviso={tieneAviso(e) ? () => setPestana('agente') : undefined} />}
       {pestana === 'mision' && <Mision {...p} pie={pie} />}
       {pestana === 'agente' && <Agente {...p} pie={pie} />}
       {pestana === 'acusar' && <Acusar {...p} pie={pie} />}
@@ -97,12 +107,14 @@ const Espera = ({ e }: { e: EstadoJugador }) => (
 
 const AVISOS = { amnistia: 'Amnistía: nadie puede eliminar.', concurso: 'Las pruebas valen el doble.', sin_esperas: 'Sin descanso después de eliminar.' }
 
-function Partida({ e, ahora, pie, testigo, ver, refrescar }: Props & { pie?: React.ReactNode; testigo?: boolean; ver?: () => void }) {
+function Partida({ e, ahora, pie, testigo, ver, verAviso, refrescar }: Props & { pie?: React.ReactNode; testigo?: boolean; ver?: () => void; verAviso?: () => void }) {
   const quedan = e.jugadores.filter((j) => j.estado === 'vivo').length
   const { fase, pausada, tregua_fin } = e.partida
   return (
     <Pantalla quien="todos" para="Para todos" hora={minuto(ahora)} pie={pie}
       titulo={<Tira grande>{pausada ? 'En pausa' : fase === 'tregua' ? 'Tregua' : `Quedan ${quedan}`}</Tira>}>
+      {/* No dice quién ni qué: esta pantalla la puede ver cualquiera. */}
+      {verAviso && <Boton hacer={verAviso}>Tienes un aviso privado</Boton>}
       {testigo && <p><b>Ahora eres testigo.</b> No cuentes quién te ha eliminado. Se sabrá al final.</p>}
       {e.avisos?.map((a) => <p key={a.tipo}><b>{AVISOS[a.tipo]}</b> Quedan {falta(a.hasta - ahora)}.</p>)}
       {testigo && <Tareas e={e} refrescar={refrescar} />}
@@ -184,8 +196,43 @@ function Mision({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) 
 function Reclamar({ e, ahora, refrescar, volver }: Props & { volver: () => void }) {
   const [codigo, setCodigo] = useState('')
   const [zona, setZona] = useState('')
+  const [paso, setPaso] = useState<'mision' | 'numero' | 'avisado'>('mision')
+  const posibles = e.objetivos.filter((o) => o.mision)
+  const [elegido, setElegido] = useState(posibles.length === 1 ? posibles[0].id : '')
+
+  if (paso === 'avisado') {
+    return (
+      <Pantalla quien="todos" para="Para todos" hora={minuto(ahora)} titulo={<Tira>Avisado (stop) falta el director (stop)</Tira>}>
+        <p>En cuanto lo confirme, te llegará a «Misión».</p>
+        <div className="abajo"><Boton hacer={volver}>Hecho</Boton></div>
+      </Pantalla>
+    )
+  }
+  // Solo la misión, para que la otra persona no vea los encargos ni nada más.
+  if (paso === 'mision') {
+    const o = posibles.find((x) => x.id === elegido)
+    if (!o) {
+      return (
+        <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} titulo={<Tira>¿Quién lo ha hecho?</Tira>}>
+          <Elegir lista={posibles.map((x) => ({ id: x.id, nombre: x.presa }))} texto="Enseñarle su misión" hacer={async (id) => setElegido(id)} />
+          <Boton tipo="enlace" hacer={volver}>Volver</Boton>
+        </Pantalla>
+      )
+    }
+    return (
+      <Pantalla quien="asesino" para={`Para ${o.presa}`} hora={minuto(ahora)}
+        titulo={<span className="objetivo"><Tira grande>{o.presa}</Tira><Tira>{o.mision} (stop)</Tira></span>}>
+        <p><b>Esta era mi misión, y la has cumplido.</b></p>
+        <p>Abre «He caído» en tu móvil, saca tu número y enséñamelo.</p>
+        <div className="abajo">
+          <Boton hacer={() => setPaso('numero')}>Escribir su número</Boton>
+          <Boton tipo="enlace" hacer={volver}>Volver</Boton>
+        </div>
+      </Pantalla>
+    )
+  }
   return (
-    <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} titulo={<Tira>Enséñale tu misión y pide su número (stop)</Tira>}>
+    <Pantalla quien="yo" para={`Solo para ${e.yo.nombre}`} hora={minuto(ahora)} titulo={<Tira>Copia su número (stop)</Tira>}>
       <Pin etiqueta="Número de tu objetivo" valor={codigo} cambiar={setCodigo} />
       <h2>¿Dónde ha sido?</h2>
       <fieldset className="opciones">
@@ -201,9 +248,9 @@ function Reclamar({ e, ahora, refrescar, volver }: Props & { volver: () => void 
           const r = await pedir<Respuesta>('reclamar', { p_jugador: e.yo.id, p_codigo: codigo, p_zona: zona })
           await refrescar()
           if (!r.ok) { setCodigo(''); throw new Error(r.motivo) }
-          volver()
+          setPaso('avisado')
         }}>Avisar al director</Boton>
-        <Boton tipo="enlace" hacer={volver}>Volver</Boton>
+        <Boton tipo="enlace" hacer={() => setPaso('mision')}>Volver</Boton>
       </div>
     </Pantalla>
   )

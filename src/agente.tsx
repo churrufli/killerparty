@@ -10,6 +10,31 @@ const VENTAJAS = {
 } as const
 type Ventaja = keyof typeof VENTAJAS
 
+/** De qué habla el principio de cada frase, según su final. Las frases están en `repartir_extras`. */
+const HABLA_DE: Record<string, string> = {
+  'corbata los martes': 'un animal de sitios fríos',
+  'leen el periódico': 'los animales de un barrio',
+  'a un hombre mojado': 'algo que es mejor no comprar',
+  'no guarda secretos': 'un consejo de familia',
+  'siempre sale ayer': 'un medio de transporte',
+  'llega tarde a todo': 'alguien que mira mucho la hora',
+  'que pedía la cuenta': 'un sueño',
+  'cobran los lunes': 'unos pájaros',
+  'la luna es de queso': 'una ciudad',
+  'que la cola del banco': 'esconderse',
+  'solo ensaya en silencio': 'un vecino músico',
+  'los cuadros se tuercen': 'el tiempo que hace en verano',
+  'se marea en ascensor': 'un familiar con un trabajo raro',
+  'nunca pide postre': 'un oficio secreto',
+  'me ha guiñado un ojo': 'algo que hay en un parque',
+}
+
+/** Si alguien espera una respuesta suya en esta pantalla. */
+export const tieneAviso = ({ treguas, alianza: a }: EstadoJugador) =>
+  !!treguas?.some((t) => t.estado === 'propuesta' && !t.mia)
+  || (a?.estado === 'propuesta' && !a.propuesta_mia)
+  || (a?.estado === 'votando' && !a.ya_vote)
+
 /** Todo lo secreto que no es la misión: rol, alianza y pistas. */
 export function Agente({ e, ahora, refrescar, pie }: Props & { pie: React.ReactNode }) {
   const [paso, setPaso] = useState<'habilidad' | 'aliado' | null>(null)
@@ -112,8 +137,19 @@ function Alianza({ e, hacer, abrir }: { e: EstadoJugador; hacer: (f: string, d?:
     <section>
       <h2>Tu alianza</h2>
       {a.estado === 'pendiente' && <>
-        <p>Alguien de la fiesta tiene la otra mitad de tu frase. {a.empieza ? 'Dila en medio de una conversación y mira quién la termina:' : 'Cuando oigas el principio, termínala tú con esto:'}</p>
+        <p>Tienes un aliado secreto en la fiesta. Entre los dos tenéis una frase rara: {a.empieza ? 'tú, el principio, y tu aliado, el final.' : 'tu aliado, el principio, y tú, el final.'}</p>
         <Tira>{a.empieza ? `${a.frase}…` : `…${a.frase}`}</Tira>
+        {a.empieza
+          ? <ol>
+            <li>Di tu principio a distintas personas, como si nada.</li>
+            <li>Casi todas te mirarán raro. Quien te conteste con un final igual de raro es tu aliado.</li>
+            <li>Pulsad los dos el botón de abajo.</li>
+          </ol>
+          : <ol>
+            <li>Tu aliado irá soltando el principio por la fiesta. Tú no lo sabes, pero tienes una pista{HABLA_DE[a.frase] ? <>: <b>habla de {HABLA_DE[a.frase]}</b></> : ' si alguien dice algo muy raro'}.</li>
+            <li>Cuando creas que lo has oído, contesta con tu final.</li>
+            <li>Si encaja, pulsad los dos el botón de abajo.</li>
+          </ol>}
         <Boton tipo="claro" hacer={abrir}>He encontrado a mi aliado</Boton>
       </>}
       {a.estado === 'sellada' && elegir}

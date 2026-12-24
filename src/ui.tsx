@@ -28,13 +28,13 @@ export const Tira = ({ children, grande }: { children: ReactNode; grande?: boole
   <span className={grande ? 'tira grande' : 'tira'}><span>{children}</span></span>
 )
 
-export function Pestanas<T extends string>({ lista, activa, cambiar }: {
-  lista: readonly (readonly [T, string])[]; activa: T; cambiar: (t: T) => void
+export function Pestanas<T extends string>({ lista, activa, cambiar, marca }: {
+  lista: readonly (readonly [T, string])[]; activa: T; cambiar: (t: T) => void; marca?: T
 }) {
   return (
     <nav className="pestanas">
       {lista.map(([id, texto]) => (
-        <button key={id} aria-current={id === activa ? 'page' : undefined} onClick={() => cambiar(id)}>{texto}</button>
+        <button key={id} aria-current={id === activa ? 'page' : undefined} className={id === marca ? 'marca' : undefined} aria-label={id === marca ? `${texto}, tienes un aviso` : undefined} onClick={() => cambiar(id)}>{texto}</button>
       ))}
     </nav>
   )
